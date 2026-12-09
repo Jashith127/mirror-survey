@@ -66,7 +66,9 @@ ranks 1 to 3 of the winning reading plus a fourth slot: rank 4 on most questions
 Calls with fewer than 4 clips led by the same limb (the 3 head clips) are left out, leaving 67
 questions in 7 blocks of 9 or 10. Each answer records `algo_version` (commit, rules hash,
 `whole_body_share`) and `questions_version`, so answers from different versions are never mixed by
-mistake. Commit and push: the Pages workflow redeploys `site/`. People part way through an old
+mistake. Commit and push: the Pages workflow redeploys `site/`. After changing `app.js`, `style.css` or
+`config.js`, bump the `?v=` number on their links in `site/index.html`: Pages lets browsers cache
+files for 10 minutes, and the new number makes them fetch the new copy at once. People part way through an old
 version start a fresh set.
 
 ## Pull the answers into AIBIDIY_Interim26

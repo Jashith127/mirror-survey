@@ -301,7 +301,7 @@
   }
 
   // ---------- start ----------
-  fetch("survey.json").then(r => r.json()).then(data => {
+  fetch("survey.json", { cache: "no-cache" }).then(r => r.json()).then(data => {
     survey = data;
     state = load(STATE_KEY, null);
     // a new questions file (algorithm changed) starts a fresh session; the participant ID is kept
