@@ -128,6 +128,21 @@
     save(STATE_KEY, state);
   }
 
+  // ---------- set length, from survey.json: a block's questions plus the repeat ----------
+  const setLength = n => n + (n >= 2 ? 1 : 0);
+  const setSizes = () => {
+    const per = Array.from({ length: survey.blocks }, (_, b) => survey.questions.filter(x => x.block === b).length);
+    const sizes = per.filter(n => n > 0).map(setLength);
+    return { lo: Math.min(...sizes), hi: Math.max(...sizes) };
+  };
+  const minutes = n => Math.max(1, Math.round(n * 55 / 60));      // about 55 s a question
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  function lengthText() {
+    const { lo, hi } = setSizes();
+    return lo === hi ? `${plural(lo, "short question")}, about ${plural(minutes(lo), "minute")}`
+                     : `${lo} to ${hi} short questions, about ${minutes(lo)} to ${minutes(hi)} minutes`;
+  }
+
   // ---------- screens ----------
   function screen(...kids) {
     document.querySelectorAll("video").forEach(v => { v.pause(); v.removeAttribute("src"); v.load(); });
@@ -158,7 +173,10 @@
         "moves most like the top clip, then say how alike it is. Judge the movement only, " +
         "not who is dancing or what they wear. There are no right answers."),
       h("ul", { class: "facts" },
-        h("li", {}, "11 short questions, about 10 minutes"),
+        h("li", {}, resuming
+          ? `${plural(state.order.length - state.qi, "question")} left of ${state.order.length}, ` +
+            `about ${plural(minutes(state.order.length - state.qi), "minute")}`
+          : lengthText()),
         h("li", {}, "Clips loop on their own, with no sound"),
         h("li", {}, "Each answer is saved as you go: stop any time and continue later on this device")),
       h("div", { class: "field" },
@@ -296,7 +314,8 @@
       h("p", { class: "lead" }, "Your answers help the app learn which movements people see as alike."),
       h("p", { id: "save-state", class: "save" }),
       h("button", { class: "secondary", onclick: async () => {
-        await newSession(); state.name = load(NAME_KEY, ""); save(STATE_KEY, state); question(); } }, "Do another set")));
+        await newSession(); state.name = load(NAME_KEY, ""); save(STATE_KEY, state); question(); } }, (() => { const { lo, hi } = setSizes();
+          return `Do another set (${lo === hi ? lo : `${lo} to ${hi}`} questions)`; })())));
     flush();
   }
 
