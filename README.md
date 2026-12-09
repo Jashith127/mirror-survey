@@ -63,8 +63,11 @@ It runs pure Mirror (`respond.respond(..., force="mirror")`, exactly as the app 
 library clip as the call and writes `site/survey.json` and `data/questions.json`. Each question shows
 ranks 1 to 3 of the winning reading plus a fourth slot: rank 4 on most questions, a mid-ranked clip
 (rank 10 to 25) on 2 questions per block, and a low-ranked control (bottom 10%) on 2 per block.
-Calls with fewer than 4 clips led by the same limb (the 3 head clips) are left out, leaving 67
-questions in 7 blocks of 9 or 10. Each answer records `algo_version` (commit, rules hash,
+Every library clip is a call: 70 questions in 7 blocks of 10. When fewer than 4 clips are led by
+the same limb (the 3 head calls: only 2 other head clips), the empty slots go to the best clips led by
+another part, scored by the same Mirror requests. `data/questions.json` marks them `slot_kind:
+"other_limb"` and `in_limb_pool: false`; `site/survey.json` sends them as `top`, because the relay
+accepts top / mid / control only. Each answer records `algo_version` (commit, rules hash,
 `whole_body_share`) and `questions_version`, so answers from different versions are never mixed by
 mistake. Commit and push: the Pages workflow redeploys `site/`. After changing `app.js`, `style.css` or
 `config.js`, bump the `?v=` number on their links in `site/index.html`: Pages lets browsers cache

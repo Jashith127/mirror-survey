@@ -158,7 +158,7 @@
         "moves most like the top clip, then say how alike it is. Judge the movement only, " +
         "not who is dancing or what they wear. There are no right answers."),
       h("ul", { class: "facts" },
-        h("li", {}, "10 or 11 short questions, about 10 minutes"),
+        h("li", {}, "11 short questions, about 10 minutes"),
         h("li", {}, "Clips loop on their own, with no sound"),
         h("li", {}, "Each answer is saved as you go: stop any time and continue later on this device")),
       h("div", { class: "field" },
