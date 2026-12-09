@@ -62,8 +62,9 @@ uv run tools/make_survey.py ../mirror-survey --clips    # also re-encode every c
 It runs pure Mirror (`respond.respond(..., force="mirror")`, exactly as the app does) with every
 library clip as the call and writes `site/survey.json` and `data/questions.json`. Each question shows
 ranks 1 to 3 of the winning reading plus a fourth slot: rank 4 on most questions, a mid-ranked clip
-(rank 10 to 25) on 2 questions per block, and a low-ranked control (bottom 10%) on 2 per block.
-Every library clip is a call: 70 questions in 7 blocks of 10. When fewer than 4 clips are led by
+(rank 10 to 25) on about 20% of questions, and a low-ranked control (bottom 10%) on about 20%.
+Every library clip is a call, and **every person answers all 70** (one set, `BLOCKS = 1` in
+`make_survey.py`; about 65 minutes, saved as they go, so people can stop and come back). When fewer than 4 clips are led by
 the same limb (the 3 head calls: only 2 other head clips), the empty slots go to the best clips led by
 another part, scored by the same Mirror requests. `data/questions.json` marks them `slot_kind:
 "other_limb"` and `in_limb_pool: false`; `site/survey.json` sends them as `top`, because the relay
@@ -89,11 +90,13 @@ Mirror weights get fitted against.
 ## Checks built into the answers
 
 - Reply order and question order are shuffled for each person; the position shown is recorded.
-- The 2nd question of each set comes back near the end with the replies reshuffled (`is_repeat`,
+- The 2nd question of each set comes back as question 70 of 71 (`repeatAt` in `config.js`) with the replies reshuffled (`is_repeat`,
   `repeat_of`): agreement between the two is a reliability score per person.
 - Flags (stored, never used to block anyone): `too_fast` (under 8 s on a question),
   `control_picked`, `control_rated_same`.
-- New people are given the block with the fewest started sessions (`/assign` on the relay).
+- With one set, everyone gets set 0. The relay's `/assign` still answers with one of its 7 blocks
+  (`BLOCKS` in `relay/wrangler.toml`); the page ignores a set it does not have and uses set 0, so
+  `assigned_by` reads `random`. Set the relay's `BLOCKS` to 1 on its next deploy to tidy this up.
 
 ## Set up from scratch
 
