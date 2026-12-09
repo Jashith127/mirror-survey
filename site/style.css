@@ -123,7 +123,16 @@ h2 { font-size: 16px; line-height: 1.4; font-weight: 600; margin: 0 0 12px; }
 .note { background: var(--surface); border-radius: var(--radius-card); padding: 4px var(--pad); }
 .note summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 500; }
 .note[open] { padding-bottom: var(--pad); }
-.hint { margin: 0; font-size: 14px; color: var(--muted); text-align: center; min-height: 21px; }
+.hint { margin: 0; font-size: 14px; color: var(--muted); text-align: center; }
+.hint:empty { display: none; }
+/* Next stays on screen while the replies scroll under it */
+.actions {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--ground);
+  padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+}
+.actions-in { max-width: 1240px; margin: 0 auto; }
+.actions-col { display: grid; gap: 8px; }
+.layout { padding-bottom: 104px; }   /* room for the fixed bar, so the last card is not hidden */
 
 @media (hover: hover) {
   .pick:hover, .secondary:hover { background: var(--raised); }
@@ -150,6 +159,9 @@ h2 { font-size: 16px; line-height: 1.4; font-weight: 600; margin: 0 0 12px; }
   .call { position: sticky; top: 24px; grid-row: span 2; padding: 20px; }
   .replies { grid-template-columns: 1fr 1fr; }
   .finish { grid-column: 2; }
+  .actions { padding: 12px 32px 16px; }
+  .actions-in { display: grid; grid-template-columns: 5fr 7fr; column-gap: 24px; }
+  .actions-col { grid-column: 2; }      /* lines up with the replies column */
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -253,7 +253,9 @@
           whyBox,
           h("details", { class: "note" }, h("summary", {}, "Add a note (optional)"),
             h("label", { for: "q-note", class: "sr" }, "Note about this question"), note),
-          hint, nextBtn)));
+          ),
+        // always on screen: a bar fixed to the bottom of the window
+        h("div", { class: "actions" }, h("div", { class: "actions-in" }, h("div", { class: "actions-col" }, hint, nextBtn)))));
     refresh();
   }
 
