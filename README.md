@@ -1,0 +1,100 @@
+# Mirror similarity survey
+
+A phone-friendly survey that asks people which dance clips *look alike*, to tune the scoring of
+**Mirror** in Dance Chat Studio (the AIBIDIY_Interim26 project). Each question shows one call clip
+and four replies chosen by the current pure Mirror algorithm. The person first picks the reply
+that is most alike; only then do the ratings appear, and they rate each reply (*Same movement /
+Somewhat alike / Different*) and can say what made their pick alike. Ranks and scores are never
+shown.
+
+- **Survey:** https://jashith127.github.io/mirror-survey/
+- **Answers:** the private repo `Jashith127/mirror-survey-responses`, file `answers.jsonl`
+
+## What is where
+
+```
+site/                  the static survey (served by GitHub Pages)
+  index.html, app.js, style.css, config.js
+  survey.json          questions as the page loads them (generated)
+  clips/<name>.mp4     every library clip: cut after the opening clap, no audio, 480 px high
+  posters/<name>.jpg   first frame of each clip, shown while it loads
+data/questions.json    the same questions with every reading's rank, score and per-feature closeness
+relay/                 Cloudflare Worker that saves answers (holds the only token)
+responses-repo/        template for the private responses repo (its merge workflow)
+.github/workflows/pages.yml   deploys site/ when it changes
+```
+
+## How answers are saved
+
+GitHub Pages can only serve files, so the page POSTs each answer to a small Cloudflare Worker
+(`relay/worker.js`). The Worker checks the answer (allowed origin, shape, size, a per-address rate
+limit) and writes it as **its own file**, `raw/<block>/<answer_id>.json`, in the private responses
+repo. A GitHub Action there rebuilds `answers.jsonl` from `raw/` after every push.
+
+- **No token in the page or this repo.** The Worker holds a fine-grained GitHub token limited to the
+  responses repo, Contents read and write only, with an expiry date, stored as an encrypted Worker
+  secret.
+- **Nothing lost when people submit at once.** Each answer is a separate file, so writes never
+  overwrite each other; the Worker retries when GitHub reports the branch moved. Writing the same
+  `answer_id` twice is refused by GitHub, which the Worker reports as "already saved", so retries
+  never duplicate.
+- **Nothing lost when a phone drops its connection.** The page keeps each unsent answer in
+  `localStorage` and retries until the Worker confirms it.
+- **What is stored:** a random participant ID made in the browser and the answers. No name, email,
+  IP address or user agent.
+
+## Regenerate the clips and questions
+
+When the Mirror algorithm or the library changes, run this from the AIBIDIY_Interim26 folder
+(this repo cloned next to it as `../mirror-survey`):
+
+```
+uv run tools/make_survey.py ../mirror-survey            # questions, plus any missing clips and posters
+uv run tools/make_survey.py ../mirror-survey --clips    # also re-encode every clip
+```
+
+It runs pure Mirror (`respond.respond(..., force="mirror")`, exactly as the app does) with every
+library clip as the call and writes `site/survey.json` and `data/questions.json`. Each question shows
+ranks 1 to 3 of the winning reading plus a fourth slot: rank 4 on most questions, a mid-ranked clip
+(rank 10 to 25) on 2 questions per block, and a low-ranked control (bottom 10%) on 2 per block.
+Calls with fewer than 4 clips led by the same limb (the 3 head clips) are left out, leaving 67
+questions in 7 blocks of 9 or 10. Each answer records `algo_version` (commit, rules hash,
+`whole_body_share`) and `questions_version`, so answers from different versions are never mixed by
+mistake. Commit and push: the Pages workflow redeploys `site/`. People part way through an old
+version start a fresh set.
+
+## Pull the answers into AIBIDIY_Interim26
+
+```
+uv run tools/pull_survey.py
+```
+
+Needs the GitHub CLI signed in with access to the responses repo. Writes `review/survey/answers.jsonl`
+(duplicates removed) and `review/survey/pairs.csv`: one row per shown reply with the person's rating,
+whether they picked it, and that reply's rank and scores under every reading. That table is what the
+Mirror weights get fitted against.
+
+## Checks built into the answers
+
+- Reply order and question order are shuffled for each person; the position shown is recorded.
+- The 2nd question of each set comes back near the end with the replies reshuffled (`is_repeat`,
+  `repeat_of`): agreement between the two is a reliability score per person.
+- Flags (stored, never used to block anyone): `too_fast` (under 8 s on a question),
+  `control_picked`, `control_rated_same`.
+- New people are given the block with the fewest started sessions (`/assign` on the relay).
+
+## Set up from scratch
+
+1. **Responses repo (private):** create `mirror-survey-responses`, copy `responses-repo/.github/`
+   into it, commit and push. Settings > Actions > General > Workflow permissions: *Read and write*.
+2. **Token:** GitHub > Settings > Developer settings > Fine-grained tokens > Generate. Repository
+   access: *Only select repositories*, the responses repo. Permissions: *Contents: Read and write*.
+   Set an expiry after the survey ends.
+3. **Relay:** in `relay/`, run `npx wrangler login`, then `npx wrangler secret put GITHUB_TOKEN`
+   (paste the token), then `npx wrangler deploy`. Note the `*.workers.dev` address it prints.
+4. **Site:** put that address in `site/config.js` (`relay: "https://…workers.dev"`), commit and push.
+   Settings > Pages > Source: *GitHub Actions*.
+5. Answer one question on the live site, then check `raw/` and `answers.jsonl` in the responses repo.
+
+To stop collecting: delete the Worker (`npx wrangler delete`) or revoke the token. The site keeps
+working but answers stay queued in each browser.

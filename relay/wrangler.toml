@@ -1,0 +1,9 @@
+name = "mirror-survey-relay"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+RESPONSES_REPO = "Jashith127/mirror-survey-responses"
+ALLOWED_ORIGINS = "https://jashith127.github.io,http://localhost:8790"
+BLOCKS = "7"
+# GITHUB_TOKEN is a secret: `npx wrangler secret put GITHUB_TOKEN` (never put it in this file)

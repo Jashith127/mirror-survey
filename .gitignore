@@ -1,0 +1,4 @@
+.taste-skill/
+node_modules/
+.wrangler/
+.dev.vars
