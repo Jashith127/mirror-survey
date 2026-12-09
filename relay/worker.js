@@ -8,7 +8,7 @@
  *
  * One file per answer means two people submitting at once never touch the same file, and writing the
  * same answer_id twice is refused by GitHub (422), which we report as "already saved": retries are
- * idempotent. A GitHub Action in the responses repo rebuilds answers.jsonl from raw/ after each push.
+ * idempotent. A GitHub Action in the responses repo rebuilds responses.csv from raw/ after each push.
  *
  * Secrets / vars (wrangler.toml and `wrangler secret put`):
  *   GITHUB_TOKEN     fine-grained token: ONLY the responses repo, Contents read and write, with an expiry
@@ -51,7 +51,7 @@ export default {
         try { a = JSON.parse(text); } catch { return reply(400, { error: "not JSON" }); }
         const problem = check(a, Number(env.BLOCKS || 7));
         if (problem) return reply(400, { error: problem });
-        a.submitted_at = new Date().toISOString();       // server time; no IP or user agent is stored
+        a.submitted_at = new Date().toISOString();       // server time; no IP address or user agent is stored
         return reply(200, await write(env, a));
       }
       return reply(404, { error: "not found" });
@@ -78,6 +78,7 @@ function check(a, blocks) {
   if (!ID_RE.test(a.session_id || "")) return "session_id";
   if (!Number.isInteger(a.block) || a.block < 0 || a.block >= blocks) return "block";
   if (!str(a.questions_version || "", 40)) return "questions_version";
+  if (typeof a.name !== "string" || !a.name.trim() || a.name.length > 80) return "name";
   if (a.kind === "final_note") return str(a.note, 2000) ? null : "note";
   if (a.kind !== "answer") return "kind";
   if (!Number.isInteger(a.q_index) || a.q_index < 0 || a.q_index > 30) return "q_index";

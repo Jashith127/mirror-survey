@@ -8,6 +8,7 @@
   const STATE_KEY = "mirror-survey/state/v1";
   const QUEUE_KEY = "mirror-survey/queue/v1";
   const PID_KEY = "mirror-survey/participant";
+  const NAME_KEY = "mirror-survey/name";
   const RATINGS = [["same", "Same movement"], ["somewhat", "Somewhat alike"], ["different", "Different"]];
   const WHY = [["path", "Path"], ["body_part", "Body part"], ["energy", "Speed or energy"],
                ["timing", "Timing"], ["whole_body", "Whole body"]];
@@ -136,6 +137,18 @@
 
   function intro() {
     const resuming = state && !state.finished && state.qi > 0;
+    const nameInput = h("input", { id: "name", type: "text", autocomplete: "name", maxlength: 80, required: true,
+                                   value: load(NAME_KEY, "") || "", oninput: () => syncStart() });
+    const startBtn = h("button", { class: "primary", onclick: async e => {
+      const name = nameInput.value.trim();
+      if (!name) return nameInput.focus();
+      save(NAME_KEY, name);
+      e.currentTarget.disabled = true;
+      if (!resuming) await newSession();
+      state.name = name; save(STATE_KEY, state);
+      question();
+    } }, resuming ? `Continue from question ${state.qi + 1}` : "Start");
+    const syncStart = () => { startBtn.disabled = !nameInput.value.trim(); };
     const sample = survey.questions[0].call;      // any real clip: shows what the survey looks like
     screen(h("div", { class: "intro-wrap" },
       h("div", { class: "clip sample" }, video(sample, "An example clip from the survey")),
@@ -147,12 +160,12 @@
       h("ul", { class: "facts" },
         h("li", {}, "10 or 11 short questions, about 10 minutes"),
         h("li", {}, "Clips loop on their own, with no sound"),
-        h("li", {}, "Anonymous: no name, email or account")),
-      h("button", { class: "primary", onclick: async e => {
-        e.currentTarget.disabled = true;
-        if (!resuming) await newSession();
-        question();
-      } }, resuming ? `Continue from question ${state.qi + 1}` : "Start"))));
+        h("li", {}, "Each answer is saved as you go: stop any time and continue later on this device")),
+      h("div", { class: "field" },
+        h("label", { for: "name" }, "Your name"),
+        nameInput),
+      startBtn)));
+    syncStart();
   }
 
   function question() {
@@ -226,6 +239,7 @@
       if (control && q.ratings[control.clip] === "same") flags.push("control_rated_same");
       enqueue({
         kind: "answer", answer_id: `${state.session}-${String(state.qi).padStart(2, "0")}`,
+        name: state.name || load(NAME_KEY, ""),
         participant_id: state.pid, session_id: state.session, block: state.block, assigned_by: state.assigned_by,
         q_index: state.qi, total_questions: total, is_repeat: slot.repeat_of != null, repeat_of: slot.repeat_of,
         call: src.call, shown: shown.map(({ letter, ...rest }) => rest), choice: q.choice, ratings: q.ratings,
@@ -267,7 +281,8 @@
       h("label", { for: "final-note", class: "sr" }, "Final note"), note,
       h("button", { class: "primary", onclick: () => {
         const text = note.value.trim().slice(0, 2000);
-        if (text) enqueue({ kind: "final_note", answer_id: `${state.session}-final`, participant_id: state.pid,
+        if (text) enqueue({ kind: "final_note", answer_id: `${state.session}-final`,
+          name: state.name || load(NAME_KEY, ""), participant_id: state.pid,
           session_id: state.session, block: state.block, note: text, algo_version: survey.algo_version,
           questions_version: survey.questions_version, device: device(), client_time: new Date().toISOString() });
         state.finished = true; save(STATE_KEY, state);
@@ -280,7 +295,8 @@
       h("h1", {}, "Thank you"),
       h("p", { class: "lead" }, "Your answers help the app learn which movements people see as alike."),
       h("p", { id: "save-state", class: "save" }),
-      h("button", { class: "secondary", onclick: async () => { await newSession(); question(); } }, "Do another set")));
+      h("button", { class: "secondary", onclick: async () => {
+        await newSession(); state.name = load(NAME_KEY, ""); save(STATE_KEY, state); question(); } }, "Do another set")));
     flush();
   }
 

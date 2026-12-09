@@ -8,7 +8,7 @@ Different*), and they can say what made it alike. The other three replies are no
 shown.
 
 - **Survey:** https://jashith127.github.io/mirror-survey/
-- **Answers:** the private repo `Jashith127/mirror-survey-responses`, file `answers.jsonl`
+- **Answers:** the private repo `Jashith127/mirror-survey-responses`, file `responses.csv`
 
 ## What is where
 
@@ -29,7 +29,8 @@ responses-repo/        template for the private responses repo (its merge workfl
 GitHub Pages can only serve files, so the page POSTs each answer to a small Cloudflare Worker
 (`relay/worker.js`). The Worker checks the answer (allowed origin, shape, size, a per-address rate
 limit) and writes it as **its own file**, `raw/<block>/<answer_id>.json`, in the private responses
-repo. A GitHub Action there rebuilds `answers.jsonl` from `raw/` after every push.
+repo. A GitHub Action there rebuilds **`responses.csv`** from `raw/` after every push: one row per
+answered question (plus one per final note), with the person's name in the `name` column.
 
 - **No token in the page or this repo.** The Worker holds a fine-grained GitHub token limited to the
   responses repo, Contents read and write only, with an expiry date, stored as an encrypted Worker
@@ -40,8 +41,13 @@ repo. A GitHub Action there rebuilds `answers.jsonl` from `raw/` after every pus
   never duplicate.
 - **Nothing lost when a phone drops its connection.** The page keeps each unsent answer in
   `localStorage` and retries until the Worker confirms it.
-- **What is stored:** a random participant ID made in the browser and the answers. No name, email,
-  IP address or user agent.
+- **Stop any time, continue later.** Each question is sent the moment the person presses Next, so
+  every finished question is in the CSV even if they close the page. Their place is kept in the
+  browser: opening the link again on the same device shows "Continue from question N". (A question
+  left half done is not saved; a different device starts a new set.)
+- **What is stored:** the name the person types before starting, a random participant ID made in the
+  browser, and the answers. No email, IP address or user agent. The responses repo is private, and
+  `tools/pull_survey.py` writes into `review/survey/`, which is git-ignored, so names stay out of git.
 
 ## Regenerate the clips and questions
 
@@ -69,9 +75,10 @@ version start a fresh set.
 uv run tools/pull_survey.py
 ```
 
-Needs the GitHub CLI signed in with access to the responses repo. Writes `review/survey/answers.jsonl`
-(duplicates removed) and `review/survey/pairs.csv`: one row per shown reply with the person's rating,
-whether they picked it, and that reply's rank and scores under every reading. That table is what the
+Needs the GitHub CLI signed in with access to the responses repo. Writes `review/survey/responses.csv`
+(a copy of the survey's CSV) and `review/survey/pairs.csv`: one row per shown reply with whether it
+was picked, the rating (only the picked reply has one), and that reply's rank and scores under every
+reading. That table is what the
 Mirror weights get fitted against.
 
 ## Checks built into the answers
@@ -94,7 +101,7 @@ Mirror weights get fitted against.
    (paste the token), then `npx wrangler deploy`. Note the `*.workers.dev` address it prints.
 4. **Site:** put that address in `site/config.js` (`relay: "https://…workers.dev"`), commit and push.
    Settings > Pages > Source: *GitHub Actions*.
-5. Answer one question on the live site, then check `raw/` and `answers.jsonl` in the responses repo.
+5. Answer one question on the live site, then check `raw/` and `responses.csv` in the responses repo.
 
 To stop collecting: delete the Worker (`npx wrangler delete`) or revoke the token. The site keeps
 working but answers stay queued in each browser.

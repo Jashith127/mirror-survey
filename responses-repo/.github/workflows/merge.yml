@@ -1,11 +1,12 @@
-# Rebuilds answers.jsonl from raw/ (one file per answer, written by the relay).
-# Uses only the built-in GITHUB_TOKEN of this run. A run that is skipped or cancelled loses nothing:
-# the next one rebuilds the whole file from raw/.
-name: Rebuild answers.jsonl
+# Rebuilds responses.csv from raw/ (one file per answer, written by the relay).
+# raw/ is the source of truth: separate files mean two people answering at once never collide.
+# Uses only the built-in GITHUB_TOKEN of this run. A skipped or cancelled run loses nothing:
+# the next one rebuilds the whole CSV from raw/.
+name: Rebuild responses.csv
 on:
   push:
     branches: [main]
-    paths: ["raw/**"]
+    paths: ["raw/**", ".github/scripts/build_csv.py"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -23,21 +24,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for attempt in 1 2 3 4 5; do
             git pull --rebase --quiet origin main
-            python3 - <<'PY'
-          import glob, json
-          rows = []
-          for p in glob.glob("raw/*/*.json"):
-              with open(p, encoding="utf-8") as f:
-                  rows.append(json.loads(f.read()))
-          rows.sort(key=lambda r: (r.get("submitted_at", ""), r.get("answer_id", "")))
-          with open("answers.jsonl", "w", encoding="utf-8") as f:
-              for r in rows:
-                  f.write(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n")
-          print(len(rows), "lines")
-          PY
-            git add answers.jsonl
+            python3 .github/scripts/build_csv.py
+            git add responses.csv
             git diff --cached --quiet && exit 0
-            git commit --quiet -m "Rebuild answers.jsonl"
+            git commit --quiet -m "Rebuild responses.csv"
             git push --quiet origin HEAD:main && exit 0
             git reset --quiet --hard origin/main
             sleep $((attempt * 3))
