@@ -2,9 +2,9 @@
 
 A phone-friendly survey that asks people which dance clips *look alike*, to tune the scoring of
 **Mirror** in Dance Chat Studio (the AIBIDIY_Interim26 project). Each question shows one call clip
-and four replies chosen by the current pure Mirror algorithm. The person first picks the reply
-that is most alike; only then do the ratings appear, and they rate each reply (*Same movement /
-Somewhat alike / Different*) and can say what made their pick alike. Ranks and scores are never
+and four replies chosen by the current pure Mirror algorithm. The person picks the reply that
+is most alike; only then does a rating appear, on that reply only (*Same movement / Somewhat alike /
+Different*), and they can say what made it alike. The other three replies are not rated. Ranks and scores are never
 shown.
 
 - **Survey:** https://jashith127.github.io/mirror-survey/

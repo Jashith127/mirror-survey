@@ -88,8 +88,8 @@ function check(a, blocks) {
   }
   const clips = new Set(a.shown.map(s => s.clip));
   if (!clips.has(a.choice)) return "choice";
-  if (!a.ratings || Object.keys(a.ratings).length !== 4) return "ratings";
-  for (const [c, r] of Object.entries(a.ratings)) if (!clips.has(c) || !RATING.has(r)) return "rating";
+  // one rating, on the clip picked as most alike
+  if (!a.ratings || Object.keys(a.ratings).length !== 1 || !RATING.has(a.ratings[a.choice])) return "ratings";
   if (!Array.isArray(a.why_chips) || !a.why_chips.every(w => WHY.has(w))) return "why_chips";
   if (!str(a.note ?? "", 1000)) return "note";
   if (!Number.isFinite(a.ms_on_question) || a.ms_on_question < 0) return "ms_on_question";

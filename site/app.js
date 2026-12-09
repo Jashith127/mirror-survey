@@ -142,7 +142,7 @@
       h("section", { class: "intro" },
       h("h1", {}, "Which moves look alike?"),
       h("p", { class: "lead" }, "You'll see a short dance clip at the top and four other clips under it. Pick the one that " +
-        "moves most like the top clip, then rate how alike each of the four is. Judge the movement only, " +
+        "moves most like the top clip, then say how alike it is. Judge the movement only, " +
         "not who is dancing or what they wear. There are no right answers."),
       h("ul", { class: "facts" },
         h("li", {}, "10 or 11 short questions, about 10 minutes"),
@@ -176,13 +176,12 @@
     const note = h("textarea", { id: "q-note", maxlength: 1000, rows: 3 });
 
     const refresh = () => {
-      const rated = Object.keys(q.ratings).length;
-      const ready = rated === 4 && q.choice;
+      const ready = q.choice && q.ratings[q.choice];
       nextBtn.disabled = !ready;
       hint.textContent = ready ? "" : !q.choice ? "Pick the clip that is most alike."
-        : `Now rate how alike each clip is (${rated} of 4 done).`;
-      // ratings appear only once a most-alike clip is picked, so the pick is made on first impression
-      document.querySelectorAll(".rating").forEach(f => { f.hidden = !q.choice; });
+        : "Now say how alike it is.";
+      // the rating is shown, and can be answered, only on the clip picked as most alike
+      document.querySelectorAll(".reply").forEach(c => { c.querySelector(".rating").hidden = c.dataset.clip !== q.choice; });
       cards.forEach(c => c.classList.toggle("chosen", c.dataset.clip === q.choice));
       whyBox.hidden = !q.choice;
       if (q.choice) whyBox.querySelector("h2").textContent =
@@ -197,6 +196,10 @@
         h("input", { type: "radio", name, value: val, onchange: () => { q.ratings[s.clip] = val; refresh(); } }),
         h("span", {}, label)));
       const pick = h("button", { class: "pick", type: "button", "aria-pressed": "false", onclick: () => {
+        if (q.choice !== s.clip) {                     // a new pick: its rating starts empty
+          q.ratings = {};
+          document.querySelectorAll(".rating input").forEach(i => { i.checked = false; });
+        }
         q.choice = s.clip;
         document.querySelectorAll(".pick").forEach(b => b.setAttribute("aria-pressed", String(b === pick)));
         refresh();
