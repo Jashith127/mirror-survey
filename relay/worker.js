@@ -81,7 +81,8 @@ function check(a, blocks) {
   if (typeof a.name !== "string" || !a.name.trim() || a.name.length > 80) return "name";
   if (a.kind === "final_note") return str(a.note, 2000) ? null : "note";
   if (a.kind !== "answer") return "kind";
-  if (!Number.isInteger(a.q_index) || a.q_index < 0 || a.q_index > 30) return "q_index";
+  // a set is every question plus the repeat (71 now); 300 leaves room if the library grows
+  if (!Number.isInteger(a.q_index) || a.q_index < 0 || a.q_index > 300) return "q_index";
   if (!CLIP_RE.test(a.call || "")) return "call";
   if (!Array.isArray(a.shown) || a.shown.length !== 4) return "shown";
   for (const s of a.shown) {

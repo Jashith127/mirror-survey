@@ -326,6 +326,13 @@
     // a new questions file (algorithm changed) starts a fresh session; the participant ID is kept
     if (state && state.questions_version !== survey.questions_version) state = null;
     state && state.finished ? done() : intro();
+    // answers the relay once refused (it stopped at question 31 until 2026-12-10) go back in the queue
+    const refused = load("mirror-survey/refused/v1", []);
+    if (refused.length) {
+      const queue = load(QUEUE_KEY, []);
+      save(QUEUE_KEY, [...queue, ...refused.filter(p => !queue.some(q => q.answer_id === p.answer_id))]);
+      save("mirror-survey/refused/v1", []);
+    }
     flush();
   }).catch(() => screen(h("section", { class: "intro" }, h("h1", {}, "The survey could not load"),
     h("p", { class: "lead" }, "Check your connection and reload the page."))));
