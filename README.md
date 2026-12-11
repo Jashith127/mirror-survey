@@ -70,7 +70,9 @@ another part, scored by the same Mirror requests. `data/questions.json` marks th
 "other_limb"` and `in_limb_pool: false`; `site/survey.json` sends them as `top`, because the relay
 accepts top / mid / control only. Each answer records `algo_version` (commit, rules hash,
 `whole_body_share`) and `questions_version`, so answers from different versions are never mixed by
-mistake. Commit and push: the Pages workflow redeploys `site/`. After changing `app.js`, `style.css` or
+mistake. Each answer also says `algorithm`: `survey_tuned` (the current Mirror) or
+`three_readings` (the earlier one), so answers from a page opened before a switch are easy to filter;
+`build_csv.py` fills it in from `algo_version` for answers saved before the field existed. Commit and push: the Pages workflow redeploys `site/`. After changing `app.js`, `style.css` or
 `config.js`, bump the `?v=` number on their links in `site/index.html`: Pages lets browsers cache
 files for 10 minutes, and the new number makes them fetch the new copy at once. People part way through an old
 version start a fresh set.
@@ -90,7 +92,7 @@ Mirror weights get fitted against.
 ## Checks built into the answers
 
 - Reply order and question order are shuffled for each person; the position shown is recorded.
-- The 2nd question of each set comes back as question 70 of 71 (`repeatAt` in `config.js`) with the replies reshuffled (`is_repeat`,
+- The 2nd question of each set comes back as question 70 of 71 (`repeatAt` in `config.js`) with the replies reshuffled, never in the same places as the first time (`is_repeat`,
   `repeat_of`): agreement between the two is a reliability score per person.
 - Flags (stored, never used to block anyone): `too_fast` (under 8 s on a question),
   `control_picked`, `control_rated_same`.

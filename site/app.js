@@ -35,6 +35,10 @@
   const uuid = () => (crypto.randomUUID ? crypto.randomUUID() :
     "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c =>
       (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+  // Which Mirror built the questions, written on every saved answer so answers from a page opened
+  // before the switch (or an old ?qs= set) can be told apart: the survey-tuned Mirror's survey.json
+  // lists its mirror_features; the earlier one scored three readings instead.
+  const algorithmOf = s => (s.algo_version && s.algo_version.mirror_features ? "survey_tuned" : "three_readings");
   const shuffle = a => {
     const r = a.slice();
     for (let i = r.length - 1; i > 0; i--) {
@@ -142,8 +146,11 @@
     const order = ids.map(id => ({ id, repeat_of: null }));
     const at = Math.min(CFG.repeatAt ?? 9, order.length);
     if (ids.length >= 2) order.splice(at, 0, { id: ids[1], repeat_of: 1 });     // the 2nd question comes back near the end
-    state = { pid, session: uuid().slice(0, 13), block, assigned_by: by, order: order.map(o => ({
-      ...o, display: shuffle([0, 1, 2, 3]) })), qi: 0, finished: false,
+    const shown = order.map(o => ({ ...o, display: shuffle([0, 1, 2, 3]) }));
+    // the repeat must not show the replies in the same places as the first time
+    const first = shown.find(o => o.repeat_of == null && o.id === ids[1]), again = shown.find(o => o.repeat_of != null);
+    if (first && again && again.display.join() === first.display.join()) again.display.push(again.display.shift());
+    state = { pid, session: uuid().slice(0, 13), block, assigned_by: by, order: shown, qi: 0, finished: false,
       questions_version: survey.questions_version, started_at: new Date().toISOString() };
     save(STATE_KEY, state);
   }
@@ -306,7 +313,7 @@
         q_index: state.qi, total_questions: total, is_repeat: slot.repeat_of != null, repeat_of: slot.repeat_of,
         call: src.call, shown: shown.map(({ letter, ...rest }) => rest), choice: q.choice, ratings: q.ratings,
         why_chips: [...q.why], note: note.value.trim().slice(0, 1000), ms_on_question: ms,
-        synced_replays: q.replays, flags, algo_version: survey.algo_version,
+        synced_replays: q.replays, flags, algorithm: algorithmOf(survey), algo_version: survey.algo_version,
         questions_version: survey.questions_version, device: device(), client_time: new Date().toISOString(),
       });
       state.qi += 1;
@@ -345,7 +352,7 @@
         const text = note.value.trim().slice(0, 2000);
         if (text) enqueue({ kind: "final_note", answer_id: `${state.session}-final`,
           name: state.name || load(NAME_KEY, ""), participant_id: state.pid,
-          session_id: state.session, block: state.block, note: text, algo_version: survey.algo_version,
+          session_id: state.session, block: state.block, note: text, algorithm: algorithmOf(survey), algo_version: survey.algo_version,
           questions_version: survey.questions_version, device: device(), client_time: new Date().toISOString() });
         state.finished = true; save(STATE_KEY, state);
         done();

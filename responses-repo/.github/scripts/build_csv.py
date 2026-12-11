@@ -8,7 +8,7 @@ for L in LETTERS:
     COLUMNS += [f"reply_{L}_clip", f"reply_{L}_slot", f"reply_{L}_rank", f"reply_{L}_match",
                 f"reply_{L}_main_movement", f"reply_{L}_whole_body"]
 COLUMNS += ["choice_letter", "choice_clip", "choice_slot", "choice_rank", "rating", "why_chips", "note",
-            "seconds_on_question", "synced_replays", "flags", "device", "reading", "algo_commit",
+            "seconds_on_question", "synced_replays", "flags", "device", "algorithm", "reading", "algo_commit",
             "algo_uncommitted_changes", "rules_hash", "whole_body_share", "questions_version", "assigned_by",
             "client_time"]
 
@@ -18,6 +18,9 @@ for path in glob.glob("raw/*/*.json"):
         a = json.loads(f.read())
     algo = a.get("algo_version") or {}
     r = {k: a.get(k, "") for k in COLUMNS if k in a}
+    # survey_tuned / three_readings; answers saved before the page sent it are told apart by their
+    # algo_version: only the survey-tuned Mirror lists mirror_features
+    r.update(algorithm=a.get("algorithm") or ("survey_tuned" if algo.get("mirror_features") else "three_readings"))
     r.update(kind=a.get("kind", ""), note=a.get("note", ""),
              algo_commit=algo.get("commit", ""), algo_uncommitted_changes=algo.get("uncommitted_changes", ""),
              rules_hash=algo.get("rules_hash", ""), whole_body_share=algo.get("whole_body_share", ""))
