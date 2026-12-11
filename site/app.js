@@ -5,7 +5,11 @@
   "use strict";
   const CFG = window.SURVEY_CONFIG || {};
   const RELAY = (new URLSearchParams(location.search).get("relay") || CFG.relay || "").replace(/\/$/, "");
-  const STATE_KEY = "mirror-survey/state/v1";
+  // ?qs=<questions_version> opens an earlier question set, kept as survey-<version>.json, so someone
+  // who was moved to a new set can finish the one they started. Only that link restores progress.
+  const QS = /^[0-9a-f]{12}$/.test(new URLSearchParams(location.search).get("qs") || "")
+    ? new URLSearchParams(location.search).get("qs") : null;
+  const STATE_KEY = QS ? `mirror-survey/state/v1/${QS}` : "mirror-survey/state/v1";
   const QUEUE_KEY = "mirror-survey/queue/v1";
   const PID_KEY = "mirror-survey/participant";
   const NAME_KEY = "mirror-survey/name";
@@ -114,14 +118,14 @@
     return { block: crypto.getRandomValues(new Uint32Array(1))[0] % survey.blocks, by: "random" };
   }
 
-  // Calls this device ID or this name already answered, from the relay (null if it cannot say).
-  // This is what brings back progress lost with a cleared browser or a different device.
+  // Calls this device ID or this name already answered in the ?qs= question set, from the relay
+  // (null if it cannot say, or on the normal link, which always asks every question).
   async function answeredBefore(name) {
-    if (!RELAY) return null;
+    if (!RELAY || !QS) return null;
     try {
       const ctl = new AbortController();
       setTimeout(() => ctl.abort(), 6000);
-      const qs = new URLSearchParams({ pid: load(PID_KEY, "") || "", name: name || "" });
+      const qs = new URLSearchParams({ pid: load(PID_KEY, "") || "", name: name || "", qv: QS });
       const r = await fetch(`${RELAY}/progress?${qs}`, { signal: ctl.signal });
       if (!r.ok) return null;
       const { answered } = await r.json();
@@ -360,7 +364,7 @@
   }
 
   // ---------- start ----------
-  fetch("survey.json", { cache: "no-cache" }).then(r => r.json()).then(data => {
+  fetch(QS ? `survey-${QS}.json` : "survey.json", { cache: "no-cache" }).then(r => r.json()).then(data => {
     survey = data;
     state = load(STATE_KEY, null);
     // a new questions file (algorithm changed) starts a fresh session; the participant ID is kept

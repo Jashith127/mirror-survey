@@ -6,9 +6,9 @@
  *
  *   raw/<block>/<answer_id>.json
  *
- * GET /progress?pid=<participant id>&name=<name> lists the calls already answered by that device ID or
- * that name, read from responses.csv, so a person whose saved progress was lost (another browser, a
- * cleared phone) is not asked the same questions again. It returns clip IDs only, never answers.
+ * GET /progress?pid=<participant id>&name=<name>&qv=<questions_version> lists the calls already answered
+ * in that question set by that device ID or that name, read from responses.csv, so a person whose saved
+ * progress was lost is not asked the same questions again. It returns clip IDs only, never answers.
  *
  * One file per answer means two people submitting at once never touch the same file, and writing the
  * same answer_id twice is refused by GitHub (422), which we report as "already saved": retries are
@@ -48,7 +48,8 @@ export default {
       if (req.method === "GET" && url.pathname === "/assign") return reply(200, await assign(env));
       if (req.method === "GET" && url.pathname === "/progress") {
         if (limited(req.headers.get("CF-Connecting-IP") || "?")) return reply(429, { error: "too many requests" });
-        return reply(200, await progress(env, url.searchParams.get("pid") || "", url.searchParams.get("name") || ""));
+        const p = url.searchParams;
+        return reply(200, await progress(env, p.get("pid") || "", p.get("name") || "", p.get("qv") || ""));
       }
       if (req.method === "POST" && url.pathname === "/answer") {
         const ip = req.headers.get("CF-Connecting-IP") || "?";
@@ -153,20 +154,21 @@ async function assign(env) {
 // Same person = same device ID, or the same name ignoring case and extra spaces.
 const sameName = s => s.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 
-async function progress(env, pid, name) {
+async function progress(env, pid, name, qv) {
   pid = /^[0-9a-f-]{36}$/.test(pid) ? pid : "";
   name = sameName(name.slice(0, 80));
-  if (!pid && !name) return { answered: [] };
+  if ((!pid && !name) || !/^[0-9a-f]{12}$/.test(qv)) return { answered: [] };
   const r = await gh(env, `/contents/responses.csv`, { headers: { Accept: "application/vnd.github.raw" } });
   if (r.status === 404) return { answered: [] };            // no answers yet
   if (!r.ok) throw new Error(`GitHub ${r.status}`);
   const rows = parseCsv((await r.text()).replace(/^\uFEFF/, ""));
   const head = rows.shift() || [];
   const col = k => head.indexOf(k);
-  const [cKind, cPid, cName, cCall, cRepeat] = ["kind", "participant_id", "name", "call", "is_repeat"].map(col);
+  const [cKind, cPid, cName, cCall, cRepeat, cQv] =
+    ["kind", "participant_id", "name", "call", "is_repeat", "questions_version"].map(col);
   const answered = new Set();
   for (const row of rows) {
-    if (row[cKind] !== "answer" || /^true$/i.test(row[cRepeat] || "")) continue;
+    if (row[cKind] !== "answer" || /^true$/i.test(row[cRepeat] || "") || row[cQv] !== qv) continue;
     if ((pid && row[cPid] === pid) || (name && sameName(row[cName] || "") === name)) answered.add(row[cCall]);
   }
   return { answered: [...answered] };
