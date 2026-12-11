@@ -18,7 +18,7 @@ site/                  the static survey (served by GitHub Pages)
   survey.json          questions as the page loads them (generated)
   clips/<name>.mp4     every library clip: cut after the opening clap, no audio, 480 px high
   posters/<name>.jpg   first frame of each clip, shown while it loads
-data/questions.json    the same questions with every reading's rank, score and per-feature closeness
+data/questions.json    the same questions with each shown clip's rank, match and per-feature closeness
 relay/                 Cloudflare Worker that saves answers (holds the only token)
 responses-repo/        template for the private responses repo (its merge workflow)
 .github/workflows/pages.yml   deploys site/ when it changes
