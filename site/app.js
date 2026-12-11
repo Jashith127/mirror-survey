@@ -114,14 +114,30 @@
     return { block: crypto.getRandomValues(new Uint32Array(1))[0] % survey.blocks, by: "random" };
   }
 
-  async function newSession() {
+  // Calls this device ID or this name already answered, from the relay (null if it cannot say).
+  // This is what brings back progress lost with a cleared browser or a different device.
+  async function answeredBefore(name) {
+    if (!RELAY) return null;
+    try {
+      const ctl = new AbortController();
+      setTimeout(() => ctl.abort(), 6000);
+      const qs = new URLSearchParams({ pid: load(PID_KEY, "") || "", name: name || "" });
+      const r = await fetch(`${RELAY}/progress?${qs}`, { signal: ctl.signal });
+      if (!r.ok) return null;
+      const { answered } = await r.json();
+      return Array.isArray(answered) ? new Set(answered) : null;
+    } catch { return null; }
+  }
+
+  // skip: calls to leave out (already answered); "Do another set" passes none, so it asks everything again
+  async function newSession(skip = null) {
     let pid = load(PID_KEY, null);
     if (!pid) { pid = uuid(); save(PID_KEY, pid); }
     const { block, by } = await assignBlock();
-    const ids = shuffle(survey.questions.filter(x => x.block === block).map(x => x.id));
+    const ids = shuffle(survey.questions.filter(x => x.block === block && !(skip && skip.has(x.call))).map(x => x.id));
     const order = ids.map(id => ({ id, repeat_of: null }));
     const at = Math.min(CFG.repeatAt ?? 9, order.length);
-    order.splice(at, 0, { id: ids[1], repeat_of: 1 });     // the 2nd question comes back near the end
+    if (ids.length >= 2) order.splice(at, 0, { id: ids[1], repeat_of: 1 });     // the 2nd question comes back near the end
     state = { pid, session: uuid().slice(0, 13), block, assigned_by: by, order: order.map(o => ({
       ...o, display: shuffle([0, 1, 2, 3]) })), qi: 0, finished: false,
       questions_version: survey.questions_version, started_at: new Date().toISOString() };
@@ -150,8 +166,26 @@
     scrollTo(0, 0);
   }
 
+  // drop questions still ahead that were answered in another session; keep the repeat check
+  function dropAnswered(skip) {
+    if (!skip || !state) return;
+    state.order = [...state.order.slice(0, state.qi),
+      ...state.order.slice(state.qi).filter(o => o.repeat_of != null ||
+        !skip.has(survey.questions.find(x => x.id === o.id)?.call))];
+    save(STATE_KEY, state);
+  }
+
   function intro() {
     const resuming = state && !state.finished && state.qi > 0;
+    // show the true number left before Continue is pressed: look up what was answered elsewhere
+    if (resuming && !intro.checked) {
+      intro.checked = true;
+      answeredBefore(load(NAME_KEY, "")).then(skip => {
+        const before = state.order.length;
+        dropAnswered(skip);
+        if (state.order.length !== before && document.getElementById("name")) intro();
+      });
+    }
     const nameInput = h("input", { id: "name", type: "text", autocomplete: "name", maxlength: 80, required: true,
                                    value: load(NAME_KEY, "") || "", oninput: () => syncStart() });
     const startBtn = h("button", { class: "primary", onclick: async e => {
@@ -159,8 +193,14 @@
       if (!name) return nameInput.focus();
       save(NAME_KEY, name);
       e.currentTarget.disabled = true;
-      if (!resuming) await newSession();
+      const skip = await answeredBefore(name);
+      if (!resuming) await newSession(skip);
+      else dropAnswered(skip);
       state.name = name; save(STATE_KEY, state);
+      if (state.qi >= state.order.length) {      // nothing left: everything was answered before
+        state.finished = true; save(STATE_KEY, state);
+        return done();
+      }
       question();
     } }, resuming ? `Continue from question ${state.qi + 1}` : "Start");
     const syncStart = () => { startBtn.disabled = !nameInput.value.trim(); };
